@@ -2,7 +2,7 @@
 # The Node version is the one in .nvmrc, which the CI reads: change both together.
 # No BuildKit-only syntax here (no `RUN --mount`, no `# syntax=`): the backend's tests build this
 # image with Testcontainers, whose docker-java uses the classic builder.
-FROM node:24-slim
+FROM node:25-slim
 
 WORKDIR /app
 
