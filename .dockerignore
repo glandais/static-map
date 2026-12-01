@@ -1,0 +1,8 @@
+node_modules
+test
+*.md
+check.sh
+.prettier*
+vitest.config.ts
+tsconfig.json
+.nvmrc
