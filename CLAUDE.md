@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-See also the root `../CLAUDE.md` for full-stack context. Plan: `../docs/plans/2026-12-01-vignettes-versatiles.md`
+See also the root `../CLAUDE.md` for full-stack context. Plan: `../docs/plans/archive/2026-12-01-vignettes-versatiles.md`
 (ledger `OPS-72` for this service, `API-238` for the backend that calls it, `OPS-73` for the removal of tileserver-gl).
 
 static-map renders the **thumbnails** (route, ride, trip, GPX preview): the `cycling-road` basemap with the
@@ -46,7 +46,7 @@ src/
 ├── errors.ts          # ValidationError, BusyError, IncompleteRenderError, PayloadTooLargeError
 ├── styles.ts          # loads styles/*.json at start
 └── mapColors.generated.ts   # GENERATED from ../contracts/map-colors.yaml — never edit
-styles/                # cycling-road.json, cycling-road-dark.json (copied from data/tileserver/styles/ at OPS-72)
+styles/                # cycling-road.json, cycling-road-dark.json (copied from the old data/tileserver/styles/ at OPS-72, now the only copy)
 test/                  # Vitest; fixtures/style.ts is a minimal style + a programmable fake fetch
 ```
 
@@ -158,6 +158,5 @@ needs no volume and no variable. Deployment image: `pedalons-static-map:${ENV_NA
 - **Douglas-Peucker is quadratic on adversarial input** (an ordered zigzag whose points all stay); real traces are not.
   The 500 000 point and 16 MiB bounds are what limit it.
 - **Changing the basemap** means replacing `styles/` here and raising `MapThumbnailRenderer.VERSION` in the backend.
-  `data/tileserver/` still serves the old backend until `OPS-73`; the two copies of the style are not kept in step.
 - **Dependencies are installed in the image** (`pnpm install --frozen-lockfile`), never copied from the host:
   `@napi-rs/canvas` ships a binary per platform.
