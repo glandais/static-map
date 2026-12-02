@@ -167,8 +167,8 @@ importers:
   .:
     dependencies:
       '@versatiles/png-renderer':
-        specifier: 2.9.1
-        version: 2.9.1
+        specifier: 2.10.0
+        version: 2.10.0
     devDependencies:
       '@types/node':
         specifier: ^26
@@ -512,8 +512,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@versatiles/png-renderer@2.9.1':
-    resolution: {integrity: sha512-HlDEdg3ISlhG/eAnVEDhDWtz2VGuOxSmT2GQu/Bx2vmrOOTECq73Il4o7ovWPWShcq3oWjKJuo0WFKrhkTOWzQ==}
+  '@versatiles/png-renderer@2.10.0':
+    resolution: {integrity: sha512-t87SelXgkm+Kj5KNEGQaX5H8Td+/A456HEPjwTMxTXnFSYgWaGrvDcWrQWJyUX5t1DfZyipAWBLxGJ8s+mJ73w==}
     engines: {node: '>= 22'}
 
   '@vitest/mocker@5.1.2':
@@ -982,7 +982,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@versatiles/png-renderer@2.9.1':
+  '@versatiles/png-renderer@2.10.0':
     dependencies:
       '@napi-rs/canvas': 1.2.1
       '@types/geojson': 7946.0.16

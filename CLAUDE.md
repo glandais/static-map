@@ -139,7 +139,7 @@ needs no volume and no variable. Deployment image: `pedalons-static-map:${ENV_NA
 
 ## Gotchas
 
-- **`@versatiles/png-renderer` is pinned to 2.9.1, exactly** (no `^`; Dependabot ignores it). A bump goes through
+- **`@versatiles/png-renderer` is pinned to 2.10.0, exactly** (no `^`; Dependabot ignores it). A bump goes through
   `../tools/static-map-eval/` (the bench), and `MapThumbnailRenderer.VERSION` in the backend goes up if the rendering
   changes: that is what redraws the existing thumbnails.
 - **`tileCacheSize` is in BYTES** (default 128 MB in the library): the service uses 64 MiB. A bare `64` means no tile cache.
