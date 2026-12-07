@@ -14,7 +14,7 @@ published port on a host.
 ## Commands
 
 ```bash
-pnpm install                       # needs Node 24 (.nvmrc) and pnpm 12 (corepack)
+pnpm install                       # needs Node 26 (.nvmrc) and pnpm 12 (corepack)
 pnpm start                         # node src/server.ts on :8080 (PORT), no build step: Node strips the types
 pnpm test                          # Vitest (watch mode); `pnpm test run` once. No network: the fetch is simulated
 pnpm typecheck                     # tsc -p . (noEmit); tsc only checks, it never emits
@@ -154,7 +154,7 @@ needs no volume and no variable. Deployment image: `pedalons-static-map:${ENV_NA
 - **`src/mapColors.generated.ts` is generated** by `pnpm generate-map-colors` in `frontend/` from
   `contracts/map-colors.yaml`; never edit it, and never write a colour or a width in `trace.ts`.
 - **Node strips the types, nothing compiles them**: erasable syntax only (no `enum`, `namespace`, parameter properties),
-  relative imports with the `.ts` extension, `import type` for types. Node 24 may print an ExperimentalWarning.
+  relative imports with the `.ts` extension, `import type` for types.
 - **Douglas-Peucker is quadratic on adversarial input** (an ordered zigzag whose points all stay); real traces are not.
   The 500 000 point and 16 MiB bounds are what limit it.
 - **Changing the basemap** means replacing `styles/` here and raising `MapThumbnailRenderer.VERSION` in the backend.
