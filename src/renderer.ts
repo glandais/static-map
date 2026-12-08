@@ -1,7 +1,7 @@
 import { PNGMapRenderer } from '@versatiles/png-renderer'
 import type { FetchFunction } from '@versatiles/png-renderer'
 import { IncompleteRenderError, type Failure } from './errors.ts'
-import { frame, toWorldPx } from './frame.ts'
+import { frame, squareFrame, toWorldPx } from './frame.ts'
 import type { MapTone } from './mapColors.generated.ts'
 import type { RenderRequest } from './request.ts'
 import { simplify } from './simplify.ts'
@@ -13,6 +13,8 @@ const MAX_REPORTED = 20
 const MAX_LOGGED = 200
 /** Douglas-Peucker tolerance, in map px at the chosen zoom. */
 const TOLERANCE_PX = 0.5
+/** High: imgproxy encodes the image again, at the size each box asks for. */
+const WEBP_QUALITY = 92
 
 interface FailureEntry extends Failure {
   seq: number
@@ -116,8 +118,14 @@ export interface RenderServiceOptions {
   onWarning?: (message: string) => void
 }
 
+export interface RenderResult {
+  image: Uint8Array
+  /** With `maxRatio` only: see `SquareFrame.extent`. */
+  extent?: { width: number; height: number }
+}
+
 export interface RenderService {
-  render(request: RenderRequest): Promise<Uint8Array>
+  render(request: RenderRequest): Promise<RenderResult>
   /** Number of PNGMapRenderer created so far (tests). */
   readonly created: number
 }
@@ -166,7 +174,7 @@ export function createRenderService(options: RenderServiceOptions): RenderServic
     return out
   }
 
-  async function render(req: RenderRequest): Promise<Uint8Array> {
+  async function render(req: RenderRequest): Promise<RenderResult> {
     const started = performance.now()
     let slot = slots[req.tone]
     if (slot.renders >= recycleEvery) {
@@ -180,9 +188,20 @@ export function createRenderService(options: RenderServiceOptions): RenderServic
     let zoom = 0
     let status = 'error'
     try {
-      const { lon, lat, zoom: z } = frame(req.tracks, req)
+      const square =
+        req.maxRatio === undefined
+          ? undefined
+          : squareFrame(req.tracks, {
+              size: req.width,
+              margin: req.margin,
+              maxRatio: req.maxRatio,
+              widen: req.widen,
+            })
+      const { lon, lat, zoom: z } = square ?? frame(req.tracks, req)
       zoom = z
-      const view = { width: req.width, height: req.height, scale: req.scale, lon, lat, zoom }
+      const width = square?.side ?? req.width
+      const height = square?.side ?? req.height
+      const view = { width, height, scale: req.scale, lon, lat, zoom }
 
       let canvas
       try {
@@ -211,9 +230,12 @@ export function createRenderService(options: RenderServiceOptions): RenderServic
       })
       const strokes = traceStrokes(req.tone, req.palette, tracks.length)
       drawTraces(canvas.getContext('2d'), (p) => slot.renderer.project(view, p), tracks, strokes)
-      const png = await canvas.encode('png')
+      const image =
+        req.format === 'webp'
+          ? await canvas.encode('webp', WEBP_QUALITY)
+          : await canvas.encode('png')
       status = 'ok'
-      return png
+      return { image, extent: square?.extent }
     } finally {
       // Never any coordinate here: they are members' data.
       onLog(

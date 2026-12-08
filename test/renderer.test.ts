@@ -13,6 +13,8 @@ const request: RenderRequest = {
   height: 256,
   scale: 1,
   margin: 0.1,
+  widen: 1,
+  format: 'png' as const,
   tracks: [
     [
       [0.01, 0.01],
@@ -46,7 +48,7 @@ async function failure(promise: Promise<unknown>): Promise<IncompleteRenderError
 describe('render service', () => {
   test('all 200: a PNG with the trace colour on the trace, after asking tile, sprite and glyphs', async () => {
     const { mock, service, logs } = setup()
-    const png = await service.render(request)
+    const { image: png } = await service.render(request)
     expect(Buffer.from(png).subarray(0, 8).equals(PNG_SIGNATURE)).toBe(true)
 
     // The test must not pass on an empty map: the fixture has to reach all three kinds of resource.
@@ -71,7 +73,7 @@ describe('render service', () => {
 
   test('scale 2 doubles the pixels and keeps the trace in place', async () => {
     const { service } = setup()
-    const img = decodePng(await service.render({ ...request, scale: 2 }))
+    const img = decodePng((await service.render({ ...request, scale: 2 })).image)
     expect(img.width).toBe(512)
     expect(img.height).toBe(512)
     expect(pixel(img, 256, 256)).toBe(MAP_PALETTE.light.roles.track)
@@ -123,7 +125,7 @@ describe('render service', () => {
     const before = service.created
     mock.clearFaults()
     mock.urls.length = 0
-    const png = await service.render(request)
+    const { image: png } = await service.render(request)
     expect(Buffer.from(png).subarray(0, 8).equals(PNG_SIGNATURE)).toBe(true)
     expect(before).toBe(3) // light and dark at start, light again after the failure
     // The fresh renderer asked again for the sprite and the glyphs.

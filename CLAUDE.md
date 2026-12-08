@@ -7,7 +7,7 @@ Extracted, with its history, from the `static-map/` folder of [glandais/pedalons
 in the older commits are those of that repository.
 
 static-map renders the **thumbnails** (route, ride, trip, GPX preview): the `cycling-road` basemap with the
-traces on it, as a PNG, with [`@versatiles/png-renderer`](https://github.com/versatiles-org/versatiles-svg-renderer).
+traces on it, as a PNG or a WebP, with [`@versatiles/png-renderer`](https://github.com/versatiles-org/versatiles-svg-renderer).
 The backend sends the geometry and a palette name; the service frames, draws and refuses an incomplete map.
 It has no authentication: keep it on an internal network, next to its caller.
 
@@ -38,7 +38,7 @@ src/
 ├── app.ts             # node:http routing, body reading (16 MiB), error → status mapping, setDraining()
 ├── request.ts         # parseRenderRequest: defaults, bounds, ValidationError "path: reason"
 ├── renderer.ts        # createRenderService: one PNGMapRenderer "slot" per tone, guardedFetch, FailureLog, recycling
-├── frame.ts           # mercator framing (centre, fractional zoom) and world-pixel projection
+├── frame.ts           # mercator framing (centre, fractional zoom; squareFrame for maxRatio) and world-pixel projection
 ├── simplify.ts        # iterative Douglas-Peucker
 ├── trace.ts           # traceStrokes (colours/widths/dashes, pure) and drawTraces (canvas)
 ├── limiter.ts         # 2 renders at once, 8 waiting, BusyError beyond
@@ -72,6 +72,9 @@ Request: header `Content-Type: application/json` (sent by the backend; the servi
   "height": 512,
   "scale": 1,
   "margin": 0.1,
+  "maxRatio": 3.5,
+  "widen": 2,
+  "format": "webp",
   "tracks": [
     [
       [-1.55, 47.21],
@@ -88,18 +91,24 @@ Request: header `Content-Type: application/json` (sent by the backend; the servi
 - `width`, `height`: optional integers 64..2048, default 512 (map units = CSS px).
 - `scale`: optional number 1..4, default 1 (density; the PNG is `width*scale` × `height*scale` px).
 - `margin`: optional number 0..0.5, default 0.1.
+- `maxRatio`: optional number 1..8, needs `width` = `height` and `width * max(maxRatio, widen)` ≤ 2048. Absent: the image is exactly
+  `width` × `height`. Present: the image is a larger **square** that fills any box from 1:1 to `maxRatio`:1 with map
+  around the whole trace (see Framing), and the answer carries the extent of the traces.
+- `widen`: optional number 1..8, default 1, read with `maxRatio` only: the square is at least that many times as wide as
+  the extent, so that a client can keep the trace clear of what it lays on the sides of the box (the day box).
+- `format`: optional `png` (default) or `webp` (quality 92).
 - `tracks`: REQUIRED, 1 to 1000 traces; a trace has at least 1 point; a point is an array of EXACTLY 2 finite numbers
   `[lon, lat]`, lon ∈ [-180, 180], lat ∈ [-90, 90]; at most 500 000 points in all.
 
 Unknown fields are ignored. `null` for an optional field means absent. An expected integer (`width`, `height`)
-refuses 512.5. The backend always sends the 7 fields: `tone`, `palette`, `width=512`, `height=512`, `scale=1` (JSON `1.0`
-is accepted), `margin=0.1`, `tracks` (one per Path, in order, coordinates rounded to 1e-6).
+refuses 512.5. The backend always sends the 10 fields: `tone`, `palette`, `width=512`, `height=512`, `scale=1.5`,
+`margin=0.1`, `maxRatio=3.5`, `widen=2`, `format=webp`, `tracks` (one per Path, in order, coordinates rounded to 1e-6).
 
 Responses (every error is `Content-Type: application/json; charset=utf-8`):
 
 | Status | Body                                                                                                                                                          | When                                                                                                                                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 200    | `image/png` + `Content-Length`                                                                                                                                | the whole basemap and the traces; no other 2xx                                                                                                                                                                       |
+| 200    | `image/png` or `image/webp` + `Content-Length`; with `maxRatio`, `X-Extent-Width` and `X-Extent-Height`                                                       | the whole basemap and the traces; no other 2xx                                                                                                                                                                       |
 | 404    | `{"error":"not-found"}`                                                                                                                                       | unknown path                                                                                                                                                                                                         |
 | 405    | `{"error":"method-not-allowed"}` + `Allow: POST`                                                                                                              | another method on `/v1/render`                                                                                                                                                                                       |
 | 413    | `{"error":"payload-too-large"}`                                                                                                                               | body over 16 MiB                                                                                                                                                                                                     |
@@ -110,13 +119,22 @@ Responses (every error is `Content-Type: application/json; charset=utf-8`):
 
 Timeouts: 10 s per outgoing request on the service side (body included), no overall render timeout; the backend uses 3 s
 to connect and 30 s to read. The backend treats **any** status other than 200, any transport error and any 200 body that
-does not start with the PNG signature (`89 50 4E 47 0D 0A 1A 0A`) as a failure: `IOException`, no file left behind.
+is not a WebP (`RIFF….WEBP`) or comes without the two extent headers as a failure: `IOException`, no file left behind.
 
 Framing (done by the service; the backend sends neither centre nor zoom): normalised mercator `x=(lon+180)/360`,
 `y=(1−ln(tan φ+sec φ)/π)/2` with latitude clamped to ±85.05112878; extent of all the points; `d = max(dx, dy)·margin/2`
 added on each side; `zoom = min(log2(width/(512·dx')), log2(height/(512·dy')))` (an infinite term when the extent is
 null), clamped to [0, 15], 15 when both are infinite; centre = mercator middle of the widened extent. No antimeridian
-handling: a trace that crosses it is framed on the whole world. Drawing: Douglas-Peucker at 0.5 px (map units) at the
+handling: a trace that crosses it is framed on the whole world.
+
+With `maxRatio` (`squareFrame`): same centre and zoom, as if in a `width` square; the **extent** is the traces plus the
+same margin on every side, its longer side being exactly `width` map px (the margin grows when the zoom is clamped). The
+image is the square of side `ceil(max(widen · extentWidth, maxRatio · extentHeight))`, centred on the traces: 1024 px for an
+east–west trace, up to 1792 for a round or north–south one. `X-Extent-Width` / `X-Extent-Height` are the extent as
+fractions of that side. A box of W × H shows the image at side `min(W / width, H / height)`, centred: the whole extent is
+visible and, up to `maxRatio`, the map covers the box.
+
+Drawing: Douglas-Peucker at 0.5 px (map units) at the
 chosen zoom; a casing of the tone, `stroke.track.width + 2·stroke.track.casing` (10) wide, then the stroke of
 `stroke.track.width` (6), round caps and joins; dashed traces (`multiTrack`, `i >= n`): dash `stroke.trackMuted.dash ×
 stroke.track.width` (`[12, 9]`), flat cap. Order: all the casings, then the solid strokes, then the dashed ones, each in

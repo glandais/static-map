@@ -5,6 +5,10 @@ import type { PaletteName } from './trace.ts'
 export const MAX_BODY_BYTES = 16 * 1024 * 1024
 export const MAX_TRACKS = 1000
 export const MAX_POINTS = 500_000
+/** Map px of a side of the image. */
+export const MAX_SIDE = 2048
+
+export type ImageFormat = 'png' | 'webp'
 
 export interface RenderRequest {
   tone: MapTone
@@ -13,6 +17,11 @@ export interface RenderRequest {
   height: number
   scale: number
   margin: number
+  /** Present: a square image framed by `squareFrame`; absent: exactly width × height. */
+  maxRatio?: number
+  /** Read with maxRatio only: `SquareFrameOptions.widen`. */
+  widen: number
+  format: ImageFormat
   tracks: [number, number][][]
 }
 
@@ -50,10 +59,24 @@ export function parseRenderRequest(body: unknown): RenderRequest {
   if (palette !== 'track' && palette !== 'multiTrack') {
     throw new ValidationError('palette: expected track or multiTrack')
   }
-  const width = integer(body, 'width', 512, 64, 2048)
-  const height = integer(body, 'height', 512, 64, 2048)
+  const width = integer(body, 'width', 512, 64, MAX_SIDE)
+  const height = integer(body, 'height', 512, 64, MAX_SIDE)
   const scale = decimal(body, 'scale', 1, 1, 4)
   const margin = decimal(body, 'margin', 0.1, 0, 0.5)
+
+  const format = present(body.format) ? body.format : 'png'
+  if (format !== 'png' && format !== 'webp') {
+    throw new ValidationError('format: expected png or webp')
+  }
+  const widen = decimal(body, 'widen', 1, 1, 8)
+  let maxRatio: number | undefined
+  if (present(body.maxRatio)) {
+    maxRatio = decimal(body, 'maxRatio', 1, 1, 8)
+    if (width !== height) throw new ValidationError('maxRatio: expected width equal to height')
+    if (width * Math.max(maxRatio, widen) > MAX_SIDE) {
+      throw new ValidationError(`maxRatio: width * max(maxRatio, widen) over ${MAX_SIDE}`)
+    }
+  }
 
   const raw = body.tracks
   if (!Array.isArray(raw)) throw new ValidationError('tracks: expected an array')
@@ -81,5 +104,5 @@ export function parseRenderRequest(body: unknown): RenderRequest {
       return [lon, lat]
     })
   })
-  return { tone, palette, width, height, scale, margin, tracks }
+  return { tone, palette, width, height, scale, margin, maxRatio, widen, format, tracks }
 }

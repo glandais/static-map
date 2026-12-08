@@ -6,10 +6,11 @@ import {
   ValidationError,
 } from './errors.ts'
 import type { Limiter } from './limiter.ts'
+import type { RenderResult } from './renderer.ts'
 import { MAX_BODY_BYTES, parseRenderRequest, type RenderRequest } from './request.ts'
 
 export interface Renderer {
-  render(request: RenderRequest): Promise<Uint8Array>
+  render(request: RenderRequest): Promise<RenderResult>
 }
 
 export type App = http.Server & { setDraining(): void }
@@ -89,10 +90,17 @@ export function createApp(service: Renderer, limiter: Limiter): App {
       throw error
     }
     try {
-      const png = await limiter.run(() => service.render(request))
+      const { image, extent } = await limiter.run(() => service.render(request))
       if (res.destroyed) return
-      res.writeHead(200, { 'content-type': 'image/png', 'content-length': png.length })
-      res.end(png)
+      res.writeHead(200, {
+        'content-type': `image/${request.format}`,
+        'content-length': image.length,
+        ...(extent && {
+          'x-extent-width': extent.width.toFixed(6),
+          'x-extent-height': extent.height.toFixed(6),
+        }),
+      })
+      res.end(image)
     } catch (error) {
       if (error instanceof BusyError) {
         sendJson(res, 503, { error: 'busy' }, { 'retry-after': '5' })

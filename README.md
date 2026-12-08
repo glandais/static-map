@@ -1,6 +1,6 @@
 # static-map
 
-A small HTTP service that renders GPS traces on a cycling basemap, as a PNG. Send the geometry: the service frames it,
+A small HTTP service that renders GPS traces on a cycling basemap, as a PNG or a WebP. Send the geometry: the service frames it,
 draws the map and the traces, and answers with the image, or with an error if any part of the basemap is missing.
 
 Node 26, TypeScript, [`@versatiles/png-renderer`](https://github.com/versatiles-org/versatiles-svg-renderer); no browser
@@ -27,14 +27,20 @@ There is no authentication: do not expose the service publicly.
 
 `POST /v1/render`, JSON body:
 
-| Field             | Required | Value                                                                     |
-| ----------------- | -------- | ------------------------------------------------------------------------- |
-| `tone`            | yes      | `light` or `dark`: the basemap and its trace colours                      |
-| `palette`         | yes      | `track` (one colour for all the traces) or `multiTrack` (one colour each) |
-| `tracks`          | yes      | 1 to 1000 traces, each an array of `[lon, lat]`; 500 000 points at most   |
-| `width`, `height` | no       | 64 to 2048, default 512                                                   |
-| `scale`           | no       | pixel density, 1 to 4, default 1                                          |
-| `margin`          | no       | 0 to 0.5, default 0.1                                                     |
+| Field             | Required | Value                                                                                                                    |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `tone`            | yes      | `light` or `dark`: the basemap and its trace colours                                                                     |
+| `palette`         | yes      | `track` (one colour for all the traces) or `multiTrack` (one colour each)                                                |
+| `tracks`          | yes      | 1 to 1000 traces, each an array of `[lon, lat]`; 500 000 points at most                                                  |
+| `width`, `height` | no       | 64 to 2048, default 512                                                                                                  |
+| `scale`           | no       | pixel density, 1 to 4, default 1                                                                                         |
+| `margin`          | no       | 0 to 0.5, default 0.1                                                                                                    |
+| `maxRatio`        | no       | 1 to 8, with `width` = `height`: a larger square, with enough map around the traces for any box from 1:1 to `maxRatio`:1 |
+| `widen`           | no       | 1 to 8, default 1, with `maxRatio` only: the square is at least that many times as wide as the traces                    |
+| `format`          | no       | `png` (default) or `webp`                                                                                                |
+
+With `maxRatio`, `width * max(maxRatio, widen)` is at most 2048, and the `X-Extent-Width` and `X-Extent-Height` headers
+give the extent of the traces, margin included, as fractions of the side of the image.
 
 `GET /health` answers 200 when the service is ready, 503 while it shuts down.
 

@@ -27,7 +27,7 @@ async function start(
     Buffer.concat([PNG_SIGNATURE, Buffer.from('rest')]),
   limiter = new Limiter(2, 8)
 ) {
-  const app = createApp({ render }, limiter)
+  const app = createApp({ render: async (req) => ({ image: await render(req) }) }, limiter)
   await new Promise<void>((resolve) => app.listen(0, '127.0.0.1', resolve))
   servers.push(app)
   const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`
@@ -50,6 +50,33 @@ async function invalid(post: (b: unknown) => Promise<Response>, body: unknown, m
 }
 
 describe('POST /v1/render', () => {
+  test('webp and the extent of the traces, when asked', async () => {
+    const app = createApp(
+      {
+        render: async () => ({ image: Buffer.from('x'), extent: { width: 0.5, height: 2 / 7 } }),
+      },
+      new Limiter(2, 8)
+    )
+    await new Promise<void>((resolve) => app.listen(0, '127.0.0.1', resolve))
+    servers.push(app)
+    const res = await fetch(`http://127.0.0.1:${(app.address() as AddressInfo).port}/v1/render`, {
+      method: 'POST',
+      body: JSON.stringify({ ...valid, format: 'webp', maxRatio: 3.5 }),
+    })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/webp')
+    expect(res.headers.get('x-extent-width')).toBe('0.500000')
+    expect(res.headers.get('x-extent-height')).toBe('0.285714')
+  })
+
+  test('422 on a bad format or maxRatio', async () => {
+    const { post } = await start()
+    await invalid(post, { ...valid, format: 'gif' }, /^format:/)
+    await invalid(post, { ...valid, maxRatio: 0.5 }, /^maxRatio:/)
+    await invalid(post, { ...valid, width: 256, maxRatio: 2 }, /^maxRatio:/)
+    await invalid(post, { ...valid, width: 1024, height: 1024, maxRatio: 3 }, /^maxRatio:/)
+  })
+
   test('200 image/png with the service output', async () => {
     let seen: RenderRequest | undefined
     const { post } = await start(async (req) => {
