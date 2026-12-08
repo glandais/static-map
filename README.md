@@ -61,4 +61,4 @@ bash check.sh     # install, format, typecheck, tests (no network)
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The image carries no attribution text:
 show it next to the maps you publish.
 
-Code under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+Code under the [Apache License 2.0](LICENSE).

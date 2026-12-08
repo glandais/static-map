@@ -2,7 +2,7 @@
   "name": "static-map",
   "version": "1.0.0",
   "private": true,
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@12.15.0",
   "engines": {

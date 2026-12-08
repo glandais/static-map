@@ -67,7 +67,7 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           labels: |
-            org.opencontainers.image.licenses=PolyForm-Noncommercial-1.0.0
+            org.opencontainers.image.licenses=Apache-2.0
 
       # On a pull request, only check that the image builds.
       - id: build
