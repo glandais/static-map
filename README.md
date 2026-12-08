@@ -47,6 +47,53 @@ give the extent of the traces, margin included, as fractions of the side of the 
 The only variable is `PORT` (default 8080). The full contract (errors, limits, framing) is in
 [CLAUDE.md](CLAUDE.md#http-contract-v1).
 
+## Examples
+
+The requests are in [`examples/`](examples); `examples/render.sh [base URL]` renders them all again. Maps and routes
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+```bash
+curl -s localhost:8080/v1/render -d @examples/light.json -o light.png
+```
+
+### One trace, light or dark
+
+```json
+{ "tone": "light", "palette": "track", "tracks": [[[6.12, 45.9], …]] }
+```
+
+| [`"tone": "light"`](examples/light.json)                                    | [`"tone": "dark"`](examples/dark.json)                                      |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![Tour of Lake Annecy, blue trace on the light basemap](examples/light.png) | ![Tour of Lake Annecy, yellow trace on the dark basemap](examples/dark.png) |
+
+### Several traces, one colour each
+
+[`multi-track.json`](examples/multi-track.json), framed on all the traces:
+
+```json
+{ "tone": "light", "palette": "multiTrack", "width": 800, "height": 400, "tracks": [[…], […], […], […]] }
+```
+
+![Four routes from Annecy, each in its own colour](examples/multi-track.png)
+
+### One image for boxes of any shape
+
+[`max-ratio.json`](examples/max-ratio.json): the trace keeps the size it would have in a 256 px square, and the map goes on
+around it. The same 768 px image, centred, fills a 256 × 256 box as well as a 768 × 256 one, with the whole trace visible.
+
+```json
+{ "tone": "light", "palette": "track", "width": 256, "height": 256, "maxRatio": 3, "format": "webp", "tracks": [[…]] }
+```
+
+<img src="examples/max-ratio.webp" width="512" alt="Tour of Lake Annecy in the middle of a wide square map">
+
+The answer gives the part of the side that the trace takes, margin included:
+
+```
+X-Extent-Width: 0.212750
+X-Extent-Height: 0.333333
+```
+
 ## Develop
 
 ```bash
