@@ -4,8 +4,11 @@ A small HTTP service that renders GPS traces on a cycling basemap, as a PNG or a
 draws the map and the traces, and answers with the image, or with an error if any part of the basemap is missing.
 
 Node 26, TypeScript, [`@versatiles/png-renderer`](https://github.com/versatiles-org/versatiles-svg-renderer); no browser
-and no GPU. The tiles, glyphs and sprites come from [tiles.versatiles.org](https://tiles.versatiles.org), so the service
-needs outgoing network access.
+and no GPU. The basemap is [cycling-style](https://github.com/glandais/cycling-style), in its road cycling variants, light
+and dark ([live map](https://glandais.github.io/cycling-style/)).
+
+The service needs outgoing network access: the tiles, glyphs and base sprites come from
+[tiles.versatiles.org](https://tiles.versatiles.org), the cycling sprites from `glandais.github.io`.
 
 ## Run
 

@@ -45,7 +45,7 @@ src/
 ├── errors.ts          # ValidationError, BusyError, IncompleteRenderError, PayloadTooLargeError
 ├── styles.ts          # loads styles/*.json at start
 └── mapColors.generated.ts   # GENERATED in pedalons from contracts/map-colors.yaml — never edit
-styles/                # cycling-road.json, cycling-road-dark.json
+styles/                # cycling-road.json, cycling-road-dark.json: the road variants of github.com/glandais/cycling-style
 test/                  # Vitest; fixtures/style.ts is a minimal style + a programmable fake fetch
 ```
 
