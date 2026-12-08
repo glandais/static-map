@@ -1,7 +1,7 @@
 # glibc (not alpine): @napi-rs/canvas ships a prebuilt binary for it.
 # The Node version is the one in .nvmrc, which the CI reads: change both together.
-# No BuildKit-only syntax here (no `RUN --mount`, no `# syntax=`): the backend's tests build this
-# image with Testcontainers, whose docker-java uses the classic builder.
+# No BuildKit-only syntax here (no `RUN --mount`, no `# syntax=`): the classic builder, which
+# Testcontainers uses, must be able to build this image.
 FROM node:26-slim
 
 WORKDIR /app

@@ -2,14 +2,14 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-See also the root `../CLAUDE.md` for full-stack context. Plan: `../docs/plans/archive/2026-12-01-vignettes-versatiles.md`
-(ledger `OPS-72` for this service, `API-238` for the backend that calls it, `OPS-73` for the removal of tileserver-gl).
+Extracted, with its history, from the `static-map/` folder of [glandais/pedalons](https://github.com/glandais/pedalons)
+("pedalons" below), whose backend is the main client. Paths, plans and ledger ids (`OPS-72`, `API-238`, `OPS-73`) cited
+in the older commits are those of that repository.
 
 static-map renders the **thumbnails** (route, ride, trip, GPX preview): the `cycling-road` basemap with the
 traces on it, as a PNG, with [`@versatiles/png-renderer`](https://github.com/versatiles-org/versatiles-svg-renderer).
 The backend sends the geometry and a palette name; the service frames, draws and refuses an incomplete map.
-One instance per environment (staging, prod, e2e), in `docker-compose.yml`, internal only: no Traefik route, no
-published port on a host.
+It has no authentication: keep it on an internal network, next to its caller.
 
 ## Commands
 
@@ -20,11 +20,10 @@ pnpm test                          # Vitest (watch mode); `pnpm test run` once. 
 pnpm typecheck                     # tsc -p . (noEmit); tsc only checks, it never emits
 pnpm format                        # Prettier (format:check in CI)
 bash check.sh                      # install --frozen-lockfile + format + typecheck + test
-docker build -t pedalons-static-map:dev .   # the image the backend's tests build too
-../build.sh static-map             # the deployment image, pedalons-static-map:${ENV_NAME}[-<sha12>]
+docker build -t static-map:dev .
 ```
 
-A real render, once the image runs (`docker run --rm -p 127.0.0.1:18004:8080 pedalons-static-map:dev`):
+A real render, once the image runs (`docker run --rm -p 127.0.0.1:18004:8080 static-map:dev`):
 
 ```bash
 curl -s -X POST localhost:18004/v1/render -H 'content-type: application/json' \
@@ -45,8 +44,8 @@ src/
 ├── limiter.ts         # 2 renders at once, 8 waiting, BusyError beyond
 ├── errors.ts          # ValidationError, BusyError, IncompleteRenderError, PayloadTooLargeError
 ├── styles.ts          # loads styles/*.json at start
-└── mapColors.generated.ts   # GENERATED from ../contracts/map-colors.yaml — never edit
-styles/                # cycling-road.json, cycling-road-dark.json (copied from the old data/tileserver/styles/ at OPS-72, now the only copy)
+└── mapColors.generated.ts   # GENERATED in pedalons from contracts/map-colors.yaml — never edit
+styles/                # cycling-road.json, cycling-road-dark.json
 test/                  # Vitest; fixtures/style.ts is a minimal style + a programmable fake fetch
 ```
 
@@ -54,13 +53,11 @@ Traces are drawn **on the canvas** returned by `renderCanvas` (through `renderer
 the style: a `PNGMapRenderer`'s style is fixed at construction, so a trace in the style would need one renderer per
 request and lose the tile cache, the sprite and the glyphs. The trace therefore sits above the labels.
 
-## HTTP contract (v1, internal, outside the public OpenAPI)
+## HTTP contract (v1)
 
-Written once here; the backend's `StaticMapClient` javadoc points to this section.
+"The backend" is pedalons' (`StaticMapClient`).
 
-Host: service `static-map` of the network `${ENV_NAME}-net`, container port 8080, plain HTTP/1.1. Backend: property
-`static-map.url` = `${STATIC_MAP_URL:http://static-map:8080}` (`%dev`: `${STATIC_MAP_URL:http://localhost:18004}`, the
-port published on the loopback by `docker-compose.local.yml`). No authentication.
+Plain HTTP/1.1 on port 8080 (`PORT`). No authentication.
 
 ### POST /v1/render
 
@@ -132,31 +129,34 @@ SIGTERM. It contacts no external server: an outage of tiles.versatiles.org must 
 
 ### Image
 
-`Dockerfile` builds from the `static-map/` context filtered by `.dockerignore`, **without BuildKit-only syntax** (no
-`RUN --mount`, no `# syntax=`): the backend's tests (`StaticMapTestResource`) build it with Testcontainers, whose
-docker-java uses the classic builder. The container listens on 8080 (`PORT`, default 8080), answers `GET /health`, and
-needs no volume and no variable. Deployment image: `pedalons-static-map:${ENV_NAME}` + `…:${ENV_NAME}-<sha12>` (`build.sh`).
+`ghcr.io/glandais/static-map`, linux/amd64 and linux/arm64, published by `.github/workflows/docker.yml`: `develop` →
+`:develop` and `:latest`, tag `v1.2.3` → `:1.2.3` and `:1.2`, and `:sha-<short>` each time. The container listens on
+8080 (`PORT`, default 8080), answers `GET /health`, and needs no volume and no variable.
+
+The `Dockerfile` has **no BuildKit-only syntax** (no `RUN --mount`, no `# syntax=`), so that Testcontainers, whose
+docker-java uses the classic builder, can build it.
 
 ## Gotchas
 
 - **`@versatiles/png-renderer` is pinned to 2.10.0, exactly** (no `^`; Dependabot ignores it). A bump goes through
-  `../tools/static-map-eval/` (the bench), and `MapThumbnailRenderer.VERSION` in the backend goes up if the rendering
+  the bench (`tools/static-map-eval/` in pedalons), and `MapThumbnailRenderer.VERSION` in pedalons' backend goes up if the rendering
   changes: that is what redraws the existing thumbnails.
 - **`tileCacheSize` is in BYTES** (default 128 MB in the library): the service uses 64 MiB. A bare `64` means no tile cache.
 - **Any non-2xx is a 502.** The library keeps a 404/204 as "no such tile" and never asks again, and ignores a failed
   sprite silently, so `guardedFetch` throws instead of returning the status. The library also always asks for the
   `@2x` sprite before the 1x: a style whose sprite has no `@2x` would fail every render. Both current styles answer 200.
 - **The renderer is recreated every 250 renders** (`recycleEvery`) and after any 502: a kept renderer holds memory
-  without a visible bound (plan §2, measured at the lot 0), and a failed sprite or glyph range must not stay cached.
+  without a visible bound (measured with 2.9.1; 2.10.0 fixes the leak, the recycling stays as a precaution), and a failed sprite or glyph range must not stay cached.
   Renders in flight keep the old one. A render overlapping another one's failure fails too, on purpose (the backend retries).
 - **Never a coordinate in the logs**: they are members' data. One JSON line per render
   (`tone, palette, tracks, points, kept, zoom, ms, status`).
-- **`src/mapColors.generated.ts` is generated** by `pnpm generate-map-colors` in `frontend/` from
-  `contracts/map-colors.yaml`; never edit it, and never write a colour or a width in `trace.ts`.
+- **`src/mapColors.generated.ts` is generated** in pedalons, by `pnpm generate-map-colors` in its
+  `frontend/` from its `contracts/map-colors.yaml`: copy the file from there, never edit it, and never write a colour or a width in `trace.ts`.
 - **Node strips the types, nothing compiles them**: erasable syntax only (no `enum`, `namespace`, parameter properties),
   relative imports with the `.ts` extension, `import type` for types.
 - **Douglas-Peucker is quadratic on adversarial input** (an ordered zigzag whose points all stay); real traces are not.
   The 500 000 point and 16 MiB bounds are what limit it.
-- **Changing the basemap** means replacing `styles/` here and raising `MapThumbnailRenderer.VERSION` in the backend.
+- **Changing the basemap** means replacing `styles/` here and raising `MapThumbnailRenderer.VERSION` in pedalons' backend.
 - **Dependencies are installed in the image** (`pnpm install --frozen-lockfile`), never copied from the host:
   `@napi-rs/canvas` ships a binary per platform.
+- **The Node version is in two places**, `.nvmrc` (CI) and the `Dockerfile`: Dependabot only bumps the second, change both.

@@ -1,4 +1,4 @@
-// Framing of the thumbnail: the same mercator maths as the contract of static-map/CLAUDE.md.
+// Framing of the thumbnail: the same mercator maths as the contract of CLAUDE.md.
 // No antimeridian handling: a trace that crosses it is framed on the whole world.
 
 export const MAX_LAT = 85.05112878

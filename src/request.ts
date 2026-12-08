@@ -41,7 +41,7 @@ function decimal(body: Record<string, unknown>, name: string, def: number, lo: n
   return v
 }
 
-/** Validates a decoded JSON body against the contract (static-map/CLAUDE.md) and applies defaults. */
+/** Validates a decoded JSON body against the contract (CLAUDE.md) and applies defaults. */
 export function parseRenderRequest(body: unknown): RenderRequest {
   if (!isObject(body)) throw new ValidationError('body: expected a JSON object')
 

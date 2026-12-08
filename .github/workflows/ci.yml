@@ -1,0 +1,42 @@
+# Checks, then the image itself: it must build and answer /health with no network at all.
+# No test touches the network. Publication: docker.yml.
+name: ci
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm's version comes from package.json (packageManager), Node's from .nvmrc.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run format:check
+      - run: pnpm run typecheck
+      - run: pnpm test run
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t static-map:ci .
+      - name: /health on the container
+        run: |
+          docker run -d --name static-map --network none static-map:ci
+          for i in $(seq 1 60); do
+            if docker exec static-map node -e "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"; then exit 0; fi
+            sleep 1
+          done
+          docker logs static-map
+          exit 1

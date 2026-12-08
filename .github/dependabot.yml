@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # npm dependencies (package.json, pnpm-lock.yaml): minor and patch in a single PR
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Pinned exactly: a bump may change the rendering, so it is done by hand (CLAUDE.md, « Gotchas »).
+      - dependency-name: '@versatiles/png-renderer'
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  # Base image of the Dockerfile (a Node major also changes .nvmrc)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Actions of .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

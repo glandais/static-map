@@ -6,3 +6,9 @@ check.sh
 vitest.config.ts
 tsconfig.json
 .nvmrc
+.git
+.github
+.gitignore
+.env
+.env.*
+LICENSE
