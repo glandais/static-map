@@ -8,7 +8,8 @@ and no GPU. The basemap is [cycling-style](https://github.com/glandais/cycling-s
 and dark ([live map](https://glandais.github.io/cycling-style/)).
 
 The service needs outgoing network access: the tiles, glyphs and base sprites come from
-[tiles.versatiles.org](https://tiles.versatiles.org), the cycling sprites from `glandais.github.io`.
+[tiles.versatiles.org](https://tiles.versatiles.org), the cycling sprites from `glandais.github.io`. The tiles can also be
+read from [a local file](#tiles-from-a-local-file).
 
 ## Run
 
@@ -25,6 +26,24 @@ The image is built for `linux/amd64` and `linux/arm64`. Tags: `latest` and `deve
 `1.2` (tag `v1.2.3`), `sha-<short>`.
 
 There is no authentication: do not expose the service publicly.
+
+## Tiles from a local file
+
+`TILES_FILE` is the path of a [`.versatiles`](https://docs.versatiles.org) file from which the vector tiles are read instead
+of the network. `tools/extract-france.sh` makes one of metropolitan France (with Docker), in `data/france.versatiles`:
+
+```bash
+tools/extract-france.sh
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -v "$PWD/data/france.versatiles:/data/france.versatiles:ro" -e TILES_FILE=/data/france.versatiles \
+  ghcr.io/glandais/static-map:latest
+```
+
+- A tile that the file does not hold (a ride abroad) still comes from the network, as do the glyphs and the sprites: the
+  service still needs its outgoing access.
+- The map in the file is frozen at the date of the extract: extract it again, then restart the service, to update it.
+- The file must be readable by uid 1000, the user of the container. If it is missing, unreadable or not a container of
+  vector tiles, the service refuses to start.
 
 ## API
 
@@ -47,8 +66,8 @@ give the extent of the traces, margin included, as fractions of the side of the 
 
 `GET /health` answers 200 when the service is ready, 503 while it shuts down.
 
-The only variable is `PORT` (default 8080). The full contract (errors, limits, framing) is in
-[CLAUDE.md](CLAUDE.md#http-contract-v1).
+The variables, both optional, are `PORT` (default 8080) and [`TILES_FILE`](#tiles-from-a-local-file). The full contract
+(errors, limits, framing) is in [CLAUDE.md](CLAUDE.md#http-contract-v1).
 
 ## Examples
 

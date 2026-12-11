@@ -16,6 +16,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@versatiles/container": "2.1.2",
     "@versatiles/png-renderer": "2.10.0"
   },
   "devDependencies": {

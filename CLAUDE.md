@@ -44,8 +44,10 @@ src/
 ├── limiter.ts         # 2 renders at once, 8 waiting, BusyError beyond
 ├── errors.ts          # ValidationError, BusyError, IncompleteRenderError, PayloadTooLargeError
 ├── styles.ts          # loads styles/*.json at start
+├── tilesFile.ts       # TILES_FILE: checks the .versatiles container at start, wraps fetch to read the tiles in it
 └── mapColors.generated.ts   # GENERATED in pedalons from contracts/map-colors.yaml — never edit
 styles/                # cycling-road.json, cycling-road-dark.json: the road variants of github.com/glandais/cycling-style
+tools/                 # extract-france.sh: makes data/france.versatiles (git-ignored), for TILES_FILE
 test/                  # Vitest; fixtures/style.ts is a minimal style + a programmable fake fetch
 ```
 
@@ -149,10 +151,30 @@ SIGTERM. It contacts no external server: an outage of tiles.versatiles.org must 
 
 `ghcr.io/glandais/static-map`, linux/amd64 and linux/arm64, published by `.github/workflows/docker.yml`: `develop` →
 `:develop` and `:latest`, tag `v1.2.3` → `:1.2.3` and `:1.2`, and `:sha-<short>` each time. The container listens on
-8080 (`PORT`, default 8080), answers `GET /health`, and needs no volume and no variable.
+8080 (`PORT`, default 8080), answers `GET /health`, and needs no volume and no variable. `TILES_FILE` is optional, with
+the read-only volume that holds the file.
 
 The `Dockerfile` has **no BuildKit-only syntax** (no `RUN --mount`, no `# syntax=`), so that Testcontainers, whose
 docker-java uses the classic builder, can build it.
+
+### Local tiles (`TILES_FILE`)
+
+```bash
+tools/extract-france.sh            # data/france.versatiles: never in git nor in the image
+docker run --rm -p 127.0.0.1:18004:8080 -v "$PWD/data/france.versatiles:/data/france.versatiles:ro" \
+  -e TILES_FILE=/data/france.versatiles static-map:dev
+```
+
+Path of a `.versatiles` container of MVT tiles, from which the `https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}`
+tiles are read. Unset or empty: every tile comes from the network, and no file is opened. Set but missing, unreadable,
+truncated or not MVT: the service exits with code 1 at start. The file must be readable by uid 1000 (`USER node`).
+
+- The wrapper is the `baseFetch` of the renderers, so under `guardedFetch` (10 s timeout, failures, 502).
+- A tile absent from the file is asked to the network, **never answered 204 or 404**: the library would draw a blank map,
+  with a 200. Sprites and glyphs always come from the network.
+- A read error is a 502 (`network: tiles file unreadable (…)`), not hidden by the network.
+- The basemap in the file is frozen at the extract's date, next to up-to-date tiles outside it. The file stays open:
+  replacing it needs a restart.
 
 ## Gotchas
 
@@ -174,7 +196,8 @@ docker-java uses the classic builder, can build it.
   relative imports with the `.ts` extension, `import type` for types.
 - **Douglas-Peucker is quadratic on adversarial input** (an ordered zigzag whose points all stay); real traces are not.
   The 500 000 point and 16 MiB bounds are what limit it.
-- **Changing the basemap** means replacing `styles/` here and raising `MapThumbnailRenderer.VERSION` in pedalons' backend.
+- **Changing the basemap** means replacing `styles/` here (and `TILE_URL` in `tilesFile.ts` if the tiles move: a test
+  checks that it matches the styles) and raising `MapThumbnailRenderer.VERSION` in pedalons' backend.
 - **Dependencies are installed in the image** (`pnpm install --frozen-lockfile`), never copied from the host:
   `@napi-rs/canvas` ships a binary per platform.
 - **The Node version is in two places**, `.nvmrc` (CI) and the `Dockerfile`: Dependabot only bumps the second, change both.

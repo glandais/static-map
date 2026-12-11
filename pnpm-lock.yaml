@@ -166,6 +166,9 @@ importers:
 
   .:
     dependencies:
+      '@versatiles/container':
+        specifier: 2.1.2
+        version: 2.1.2
       '@versatiles/png-renderer':
         specifier: 2.10.0
         version: 2.10.0
@@ -511,6 +514,10 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@versatiles/container@2.1.2':
+    resolution: {integrity: sha512-mdfAe0es88RMMQp6Iw4vQzsywf1B8c9+oxLSpDHgQluRiN62sW2afWnd/FEu0ClhxvOhu63rdN5z1tSPY6M/CA==}
+    engines: {node: '>= 22.15'}
 
   '@versatiles/png-renderer@2.10.0':
     resolution: {integrity: sha512-t87SelXgkm+Kj5KNEGQaX5H8Td+/A456HEPjwTMxTXnFSYgWaGrvDcWrQWJyUX5t1DfZyipAWBLxGJ8s+mJ73w==}
@@ -981,6 +988,8 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@versatiles/container@2.1.2': {}
 
   '@versatiles/png-renderer@2.10.0':
     dependencies:
