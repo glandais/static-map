@@ -89,7 +89,8 @@ export function guardedFetch(
     if (response.status < 200 || response.status > 299) {
       const reason = `status ${response.status}`
       log.record(url, reason)
-      throw new Error(`${reason} for ${url}`)
+      // The library logs this message: the URL of a tile is a coordinate, so it is not in it.
+      throw new Error(reason)
     }
     const headers: Record<string, string> = {
       'content-type': response.headers.get('content-type') ?? 'application/octet-stream',
