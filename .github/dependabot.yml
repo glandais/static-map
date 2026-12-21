@@ -4,7 +4,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     assignees:
-      - "glandais"
+      - 'glandais'
     schedule:
       interval: weekly
     ignore:
@@ -18,7 +18,7 @@ updates:
   - package-ecosystem: docker
     directory: /
     assignees:
-      - "glandais"
+      - 'glandais'
     schedule:
       interval: weekly
 
@@ -26,7 +26,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     assignees:
-      - "glandais"
+      - 'glandais'
     schedule:
       interval: weekly
     groups:
