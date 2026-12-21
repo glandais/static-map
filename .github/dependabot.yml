@@ -3,6 +3,8 @@ updates:
   # npm dependencies (package.json, pnpm-lock.yaml): minor and patch in a single PR
   - package-ecosystem: npm
     directory: /
+    assignees:
+      - "glandais"
     schedule:
       interval: weekly
     ignore:
@@ -15,12 +17,16 @@ updates:
   # Base image of the Dockerfile (a Node major also changes .nvmrc)
   - package-ecosystem: docker
     directory: /
+    assignees:
+      - "glandais"
     schedule:
       interval: weekly
 
   # Actions of .github/workflows
   - package-ecosystem: github-actions
     directory: /
+    assignees:
+      - "glandais"
     schedule:
       interval: weekly
     groups:
